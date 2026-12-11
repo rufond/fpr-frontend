@@ -7,6 +7,7 @@ useFundRealtime()
 
 const { data: portfolio } = usePortfolioIndex()
 const snapshot = computed(() => state.value?.official_snapshot)
+const officialValues = computed(() => state.value?.official_values)
 const market = computed(() => state.value?.market)
 const unitPrice = computed(() => market.value?.unit_price)
 const live = computed(() => market.value?.live_valuation)
@@ -90,14 +91,15 @@ const comparison = computed(() => {
             </div>
             <FundNAVChart
               class="nav-block" :live="currentNAV ? live ?? undefined : undefined"
-              :official-value="snapshot.nav_usd" :official-date="snapshot.as_of_date"
+              :official-value="currentNAV ? snapshot.nav_usd : officialValues?.nav_usd ?? snapshot.nav_usd"
+              :official-date="currentNAV ? snapshot.as_of_date : officialValues?.as_of_date ?? snapshot.as_of_date"
             />
           </div>
 
           <dl class="metrics">
             <div>
-              <dt>РСИП по данным УК</dt>
-              <dd>{{ formatMoney(snapshot.calculated_unit_value_usd, 'USD', 4) }}</dd>
+              <dt>РСИП по данным УК <time v-if="officialValues" :datetime="officialValues.as_of_date">на {{ formatDate(officialValues.as_of_date) }}</time></dt>
+              <dd>{{ formatMoney(officialValues?.calculated_unit_value_usd ?? snapshot.calculated_unit_value_usd, 'USD', 4) }}</dd>
             </div>
             <div>
               <dt>Оценка пая по котировкам</dt>
@@ -109,9 +111,9 @@ const comparison = computed(() => {
               <dd v-else>—</dd>
             </div>
             <div v-if="currentNAV">
-              <dt>СЧА по данным УК</dt>
+              <dt>СЧА по данным УК <time v-if="officialValues" :datetime="officialValues.as_of_date">на {{ formatDate(officialValues.as_of_date) }}</time></dt>
               <dd>
-                {{ formatMoney(snapshot.nav_usd, 'USD', 0) }}
+                {{ formatMoney(officialValues?.nav_usd ?? snapshot.nav_usd, 'USD', 0) }}
                 <small v-if="snapshot.unit_count" :title="formatDate(snapshot.unit_count.as_of_date)">{{ formatNumber(snapshot.unit_count.units_outstanding, 4) }} паёв</small>
               </dd>
             </div>

@@ -1,13 +1,17 @@
 export interface FundState {
   official_snapshot: OfficialSnapshot
+  official_values?: OfficialValues
   market: MarketState
 }
 
-export interface OfficialSnapshot {
+export interface OfficialValues {
   as_of_date: string
-  observed_at: string
   calculated_unit_value_usd: string
   nav_usd: string
+}
+
+export interface OfficialSnapshot extends OfficialValues {
+  observed_at: string
   unit_count?: FundUnitCount | null
   assets: FundAsset[]
   categories: FundCategory[]
