@@ -38,7 +38,7 @@ const points = computed(() => (data.value?.live_values ?? [])
     <p v-else-if="status === 'pending'" class="chart-note">Загрузка графика…</p>
     <p v-else class="chart-note">Пока мало данных для графика.</p>
 
-    <p v-if="live" class="coverage">Покрытие котировками {{ formatPercent(live.live_coverage_percent, 1) }}</p>
+    <p v-if="live" class="coverage" title="Для бумаг без раскрытого количества учитываются доля из раскрытия УК и изменение котировки.">Покрытие котировками {{ formatPercent(live.live_coverage_percent, 1) }}</p>
   </figure>
 </template>
 

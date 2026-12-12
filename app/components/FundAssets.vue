@@ -37,6 +37,7 @@ interface TableRow {
   closed?: ClosedPosition
   entry?: EntryReference
   profit?: PriceReturn
+  profitFromDisclosure?: boolean
   start?: PositionStart
 }
 
@@ -65,6 +66,7 @@ const activeRows = computed<TableRow[]>(() => {
     const isin = instrument?.isin
     const valuation = isin ? props.valuations[isin] : undefined
     const price = instrument ? props.prices[instrument.id] : undefined
+    const profitFromDisclosure = (!price || price.archived) && !!asset.disclosure_entry_return
     const quantityReference = isin && !withQuantity.has(isin) ? props.latestQuantities[isin] : undefined
     if (isin && quantityReference) withQuantity.add(isin)
 
@@ -78,7 +80,9 @@ const activeRows = computed<TableRow[]>(() => {
       quantity: asset.quantity,
       quantityReference,
       start: isin ? props.positionStarts[isin] : undefined,
-      asset, instrument, price, valuation, entry: valuation?.ipo, profit: price?.entry_return,
+      asset, instrument, price, valuation, entry: valuation?.ipo,
+      profit: profitFromDisclosure ? asset.disclosure_entry_return : price?.entry_return,
+      profitFromDisclosure,
     }
   })
 })
@@ -242,13 +246,14 @@ function closeRange(item: ClosedPosition) {
                     v-if="row.price && row.isin && !row.price.archived"
                     :isin="row.isin" :name="row.name" :value="row.price.unit_value" :currency="row.price.currency"
                     :priced-at="row.price.priced_at" :digits="4" :source="providerLabels[row.price.provider ?? ''] ?? row.price.provider"
-                    :day-change="row.price.day_change" :position-value="row.price.position_value"
+                    :day-change="row.price.day_change" :position-value="row.price.position_value" :quantity-date="row.price.position_quantity_date"
                   />
                   <InfoPopover v-else-if="row.asset?.disclosure_unit_estimate_usd" :aria-label="`Приблизительная цена ${row.name} по данным УК`">
                     <span class="estimated">≈{{ formatMoney(row.asset.disclosure_unit_estimate_usd, 'USD') }}</span>
                     <template #detail>
                       <strong>Оценка по раскрытию УК от {{ formatDate(asOf) }}</strong>
                       <span class="detail-line">СЧА × доля актива ÷ количество. СЧА используется как приближение к общей стоимости активов.</span>
+                      <span v-if="row.asset.disclosure_quantity_date" class="detail-line">Количество на {{ formatDate(row.asset.disclosure_quantity_date) }}</span>
                       <span v-if="row.price" class="detail-line">Архивная котировка {{ formatMoney(row.price.unit_value, row.price.currency, 4) }} · {{ formatDate(row.price.priced_at.slice(0, 10)) }}</span>
                     </template>
                   </InfoPopover>
@@ -271,9 +276,16 @@ function closeRange(item: ClosedPosition) {
                     <span v-else>{{ row.profit.approximate ? '≈' : '' }}{{ formatSignedPercent(row.profit.percent, 1) }}</span>
                   </span>
                   <template #detail>
-                    <span v-if="row.profit.approximate" class="detail-line">Расчёт по приблизительной цене входа</span>
-                    <span v-if="row.price?.entry_fx" class="detail-line">$1 = {{ formatMoney(row.price.entry_fx.rate, row.price.currency, 4) }} · {{ formatMarketTime(row.price.entry_fx.priced_at) }}</span>
-                    <span v-if="row.price?.archived" class="detail-line">Архивная котировка</span>
+                    <span v-if="row.entry?.approximate" class="detail-line">Приблизительная цена входа</span>
+                    <template v-if="row.profitFromDisclosure">
+                      <span class="detail-line">По оценке цены на {{ formatDate(asOf) }}</span>
+                      <span v-if="row.asset?.disclosure_quantity_date" class="detail-line">Количество на {{ formatDate(row.asset.disclosure_quantity_date) }}</span>
+                    </template>
+                    <template v-else>
+                      <span v-if="row.price?.position_quantity_date" class="detail-line">Количество на {{ formatDate(row.price.position_quantity_date) }}</span>
+                      <span v-if="row.price?.entry_fx" class="detail-line">$1 = {{ formatMoney(row.price.entry_fx.rate, row.price.currency, 4) }} · {{ formatMarketTime(row.price.entry_fx.priced_at) }}</span>
+                      <span v-if="row.price?.archived" class="detail-line">Архивная котировка</span>
+                    </template>
                   </template>
                 </component>
                 <span v-else class="muted">—</span>
@@ -287,7 +299,7 @@ function closeRange(item: ClosedPosition) {
                     <span v-if="row.entry.approximate" class="detail-line">Приблизительная цена входа</span>
                     <span v-if="row.entry.date" class="detail-line">{{ row.entry.source === 'reported_trade' ? 'Дата сделки' : row.entry.source === 'legacy' ? 'Дата в прежнем FPR' : 'IPO' }} {{ formatDate(row.entry.date) }}</span>
                     <span v-if="row.entry.split_adjusted" class="detail-line">Цена с учётом сплита</span>
-                    <span v-if="row.profit?.entry_value" class="detail-line">{{ formatMoney(row.profit.entry_value, 'USD') }} за позицию</span>
+                    <span v-if="row.profit?.entry_value" class="detail-line">{{ row.entry.approximate || (row.profitFromDisclosure ? row.asset?.disclosure_quantity_date : row.price?.position_quantity_date) ? '≈' : '' }}{{ formatMoney(row.profit.entry_value, 'USD') }} за позицию</span>
                   </template>
                 </InfoPopover>
                 <span v-else class="muted">—</span>

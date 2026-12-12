@@ -35,6 +35,8 @@ export interface FundAsset {
   share_change_pp?: string
   previous_share_date?: string
   disclosure_unit_estimate_usd?: string
+  disclosure_quantity_date?: string
+  disclosure_entry_return?: PriceReturn
 }
 
 export interface FundInstrument {
@@ -73,6 +75,7 @@ export interface MarketPrice {
   provider?: string
   fund_unit?: boolean
   position_value?: string
+  position_quantity_date?: string
   previous_close?: string
   day_change?: PriceReturn
   entry_return?: PriceReturn

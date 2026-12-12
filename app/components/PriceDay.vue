@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MarketHistory, PriceReturn } from '~/types/fund'
-import { formatMarketTime, formatMoney, formatSignedMoney, formatSignedPercent, valueTone } from '~/utils/format'
+import { formatDate, formatMarketTime, formatMoney, formatSignedMoney, formatSignedPercent, valueTone } from '~/utils/format'
 
 const props = defineProps<{
   isin: string
@@ -13,6 +13,7 @@ const props = defineProps<{
   dayChange?: PriceReturn
   conversionRate?: string
   positionValue?: string
+  quantityDate?: string
 }>()
 
 const prices = useState<Record<string, { quote: string, loadedAt: number, data: MarketHistory }>>('price-day-cache', () => ({}))
@@ -83,8 +84,9 @@ onUnmounted(() => controller?.abort())
         <p v-else-if="loading" role="status">Загружаем котировки…</p>
         <p v-else-if="failed">Котировки недоступны.</p>
         <p v-else>За сутки недостаточно котировок.</p>
-        <small v-if="positionValue">Стоимость позиции {{ formatMoney(positionValue, currency) }}</small>
-        <small v-if="dayChange?.total">За торговый день {{ formatSignedMoney(dayChange.total, currency) }}</small>
+        <small v-if="positionValue">Стоимость позиции {{ quantityDate ? '≈' : '' }}{{ formatMoney(positionValue, currency) }}</small>
+        <small v-if="dayChange?.total">За торговый день {{ quantityDate ? '≈' : '' }}{{ formatSignedMoney(dayChange.total, currency) }}</small>
+        <small v-if="quantityDate">Количество на {{ formatDate(quantityDate) }}</small>
       </div>
     </template>
   </InfoPopover>
