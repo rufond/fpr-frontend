@@ -50,8 +50,15 @@ export interface PositionStart {
   source_url: string
 }
 
+export interface PositionQuantity {
+  quantity: string
+  as_of_date: string
+  source_url: string
+}
+
 export interface PortfolioIndex {
   latest_valuations: Record<string, Holding>
+  latest_quantities?: Record<string, PositionQuantity>
   position_starts?: Record<string, PositionStart>
 }
 

@@ -130,6 +130,7 @@ const comparison = computed(() => {
       <FundAssets
         id="assets" :as-of="snapshot.as_of_date" :assets="snapshot.assets" :prices="market?.asset_prices ?? {}"
         :valuations="portfolio?.latest_valuations ?? {}" :position-starts="portfolio?.position_starts ?? {}"
+        :latest-quantities="portfolio?.latest_quantities ?? {}"
       />
     </template>
   </main>

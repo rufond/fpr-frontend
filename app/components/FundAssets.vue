@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import InfoPopover from './InfoPopover.vue'
 import type { FundAsset, FundInstrument, MarketPrice, PriceReturn } from '~/types/fund'
-import type { ClosedPosition, EntryReference, Holding, PositionStart } from '~/types/portfolio'
+import type { ClosedPosition, EntryReference, Holding, PositionQuantity, PositionStart } from '~/types/portfolio'
 import { formatDate, formatMarketTime, formatMoney, formatNumber, formatPercent, formatSignedMoney, formatSignedPercent, valueTone } from '~/utils/format'
 
 const props = defineProps<{
   assets: FundAsset[]
   prices: Record<number, MarketPrice>
   valuations: Record<string, Holding>
+  latestQuantities: Record<string, PositionQuantity>
   positionStarts: Record<string, PositionStart>
   asOf: string
 }>()
@@ -28,6 +29,7 @@ interface TableRow {
   type: string
   group: Exclude<AssetGroup, 'all'>
   quantity?: string | null
+  quantityReference?: PositionQuantity
   asset?: FundAsset
   instrument?: FundInstrument | null
   price?: MarketPrice
@@ -56,22 +58,30 @@ watch(showClosed, (show) => { if (show) void loadArchive() })
 watch(() => props.asOf, () => { if (showClosed.value) void loadArchive() })
 usePortfolioRealtime(() => { if (showClosed.value) void loadArchive() })
 
-const activeRows = computed<TableRow[]>(() => props.assets.map((asset) => {
-  const instrument = asset.instrument
-  const valuation = instrument ? props.valuations[instrument.isin] : undefined
-  const price = instrument ? props.prices[instrument.id] : undefined
-  return {
-    key: `active-${asset.row_no}`,
-    name: instrument?.name || asset.source_name || asset.source_type,
-    isin: instrument?.isin,
-    ticker: instrument?.ticker || valuation?.ipo?.ticker || price?.symbol,
-    type: asset.source_type,
-    group: instrument ? (instrument.asset_type === 'bond' ? 'bonds' : 'equities') : 'other',
-    quantity: asset.quantity,
-    start: instrument ? props.positionStarts[instrument.isin] : undefined,
-    asset, instrument, price, valuation, entry: valuation?.ipo, profit: price?.entry_return,
-  }
-}))
+const activeRows = computed<TableRow[]>(() => {
+  const withQuantity = new Set(props.assets.filter(asset => asset.quantity != null).map(asset => asset.instrument?.isin))
+  return props.assets.map((asset) => {
+    const instrument = asset.instrument
+    const isin = instrument?.isin
+    const valuation = isin ? props.valuations[isin] : undefined
+    const price = instrument ? props.prices[instrument.id] : undefined
+    const quantityReference = isin && !withQuantity.has(isin) ? props.latestQuantities[isin] : undefined
+    if (isin && quantityReference) withQuantity.add(isin)
+
+    return {
+      key: `active-${asset.row_no}`,
+      name: instrument?.name || asset.source_name || asset.source_type,
+      isin,
+      ticker: instrument?.ticker || valuation?.ipo?.ticker || price?.symbol,
+      type: asset.source_type,
+      group: instrument ? (instrument.asset_type === 'bond' ? 'bonds' : 'equities') : 'other',
+      quantity: asset.quantity,
+      quantityReference,
+      start: isin ? props.positionStarts[isin] : undefined,
+      asset, instrument, price, valuation, entry: valuation?.ipo, profit: price?.entry_return,
+    }
+  })
+})
 
 const closedRows = computed<TableRow[]>(() => {
   if (!showClosed.value || !archive.value) return []
@@ -282,7 +292,17 @@ function closeRange(item: ClosedPosition) {
                 </InfoPopover>
                 <span v-else class="muted">—</span>
               </td>
-              <td class="numeric">{{ formatNumber(row.quantity, 4) }}</td>
+              <td class="numeric">
+                <InfoPopover v-if="row.quantityReference" class="quantity-reference">
+                  {{ formatNumber(row.quantityReference.quantity, 4) }}
+                  <template #detail>
+                    <strong>Последнее раскрытое количество</strong>
+                    <span class="detail-line">Всего по инструменту на {{ formatDate(row.quantityReference.as_of_date) }}</span>
+                    <a v-if="row.quantityReference.source_url" class="detail-line" :href="row.quantityReference.source_url" target="_blank" rel="noopener noreferrer">Раскрытие УК ↗</a>
+                  </template>
+                </InfoPopover>
+                <span v-else>{{ formatNumber(row.quantity, 4) }}</span>
+              </td>
               <td class="numeric share">
                 <template v-if="row.asset">
                   <InfoPopover v-if="row.asset.previous_share_date && row.asset.share_change_pp && hasShareChange(row.asset.share_change_pp)"
@@ -358,6 +378,7 @@ a.closed-label { text-underline-offset: 2px; }
 .values-inline { display: inline-flex; align-items: baseline; gap: 5px; }
 .values-inline strong { font-weight: 650; }
 .detail-line { display: block; margin-top: 4px; color: var(--muted); font-size: .74rem; }
+.quantity-reference { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 .estimated, .muted { color: var(--muted); }
 .positive { color: var(--positive); }
 .negative { color: var(--negative); }
